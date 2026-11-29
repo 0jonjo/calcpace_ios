@@ -8,10 +8,13 @@ import Foundation
 ///   share dialog lives.
 /// - "share-public-image": the calculator's page (/calculator, in any
 ///   locale), where the age grade's picture is offered.
+/// - "share-page-image" (1.1.2): a run's breakdown, the Performance tab, a
+///   typed time's breakdown — the redesigned site's pictures of a reading.
 ///
 /// The Android app's rules (SharePages.kt), and the same caveat: only the main
-/// frame's URL is checked, which holds because a run page is shown to its
-/// owner alone and neither page embeds third-party frames.
+/// frame's URL is checked. A signed-out page may carry an ad's frame (the
+/// calculator, a public /result), which could at worst open the share sheet
+/// with a picture of its own making; the athlete still chooses where it goes.
 ///
 /// A plain prefix match on the root URL plus a path pattern, no URL parser:
 /// anything unusual (an encoded character, a doubled slash, another route

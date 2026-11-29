@@ -96,6 +96,14 @@ final class SharePagesTests: XCTestCase {
             XCTAssertFalse(SharePages.isReadingPage(URL(string: location), rootURL: root), location)
         }
         XCTAssertFalse(SharePages.isReadingPage(nil, rootURL: root))
+        XCTAssertFalse(SharePages.isRunPage(URL(string: "https://calcpace.app/pt-BR/activities/12/breakdown"), rootURL: root))
+    }
+
+    func testEachComponentAnswersOnItsOwnPages() {
+        XCTAssertTrue(SharePageImageComponent.allows(URL(string: "https://calcpace.app/zones")))
+        XCTAssertFalse(SharePageImageComponent.allows(URL(string: "https://calcpace.app/activities/12")))
+        XCTAssertFalse(ShareImageComponent.allows(URL(string: "https://calcpace.app/zones")))
+        XCTAssertFalse(SharePublicImageComponent.allows(URL(string: "https://calcpace.app/zones")))
     }
 
     func testTheComponentsAreNamedForTheSite() {
