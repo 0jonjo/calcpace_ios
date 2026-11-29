@@ -99,6 +99,7 @@ final class SharePagesTests: XCTestCase {
         XCTAssertFalse(SharePages.isRunPage(URL(string: "https://calcpace.app/pt-BR/activities/12/breakdown"), rootURL: root))
     }
 
+    @MainActor
     func testEachComponentAnswersOnItsOwnPages() {
         XCTAssertTrue(SharePageImageComponent.allows(URL(string: "https://calcpace.app/zones")))
         XCTAssertFalse(SharePageImageComponent.allows(URL(string: "https://calcpace.app/activities/12")))
