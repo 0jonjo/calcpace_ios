@@ -118,3 +118,17 @@ final class SharePublicImageComponent: ShareImageComponent {
         SharePages.isCalculatorPage(location, rootURL: AppDelegate.rootURL)
     }
 }
+
+/// The site's "share-page-image" bridge component
+/// (bridge/share_page_image_controller.js): the picture of a reading — a
+/// run's breakdown, the Performance tab, a typed time's breakdown — through
+/// the same message and sheet as "share-image". A name of its own, as for
+/// "share-public-image", so an app from before it (1.1.1) is never asked from
+/// those pages and the site offers the link there instead.
+final class SharePageImageComponent: ShareImageComponent {
+    override class var name: String { "share-page-image" }
+
+    override class func allows(_ location: URL?) -> Bool {
+        SharePages.isReadingPage(location, rootURL: AppDelegate.rootURL)
+    }
+}
