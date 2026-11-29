@@ -21,6 +21,10 @@ enum SharePages {
 
     private static let runPath = try! NSRegularExpression(pattern: "^(?:/(?:\(locales)))?/activities/[0-9]+/?$")
     private static let calculatorPath = try! NSRegularExpression(pattern: "^(?:/(?:\(locales)))?/calculator/?$")
+    /// The redesigned site's pictures of a reading (1.1.2): a run's breakdown,
+    /// the Performance tab, a typed time's breakdown.
+    private static let readingPath = try! NSRegularExpression(
+        pattern: "^(?:/(?:\(locales)))?/(?:activities/[0-9]+/breakdown|zones|result/(?:5k|10k|half-marathon|marathon)/[0-9]{1,3}(?:-[0-9]{1,3}){1,2})/?$")
 
     static func isRunPage(_ location: URL?, rootURL: URL) -> Bool {
         matches(runPath, location, rootURL: rootURL)
@@ -28,6 +32,10 @@ enum SharePages {
 
     static func isCalculatorPage(_ location: URL?, rootURL: URL) -> Bool {
         matches(calculatorPath, location, rootURL: rootURL)
+    }
+
+    static func isReadingPage(_ location: URL?, rootURL: URL) -> Bool {
+        matches(readingPath, location, rootURL: rootURL)
     }
 
     private static func matches(_ pattern: NSRegularExpression, _ location: URL?, rootURL: URL) -> Bool {

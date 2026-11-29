@@ -77,9 +77,31 @@ final class SharePagesTests: XCTestCase {
         XCTAssertFalse(SharePages.isCalculatorPage(nil, rootURL: root))
     }
 
+    // "share-page-image": the picture of a reading, on the redesigned pages.
+    func testTheReadingPagesInAnyLanguage() {
+        for location in ["https://calcpace.app/activities/12/breakdown", "https://calcpace.app/pt-BR/activities/12/breakdown/",
+                         "https://calcpace.app/zones", "https://calcpace.app/zh-TW/zones?unit=km",
+                         "https://calcpace.app/pt-BR/result/10k/50-00", "https://calcpace.app/result/marathon/3-59-59#x",
+                         "https://calcpace.app/es/result/half-marathon/1-45-00?temp=27&scale=c"] {
+            XCTAssertTrue(SharePages.isReadingPage(URL(string: location), rootURL: root), location)
+        }
+    }
+
+    func testNothingButTheReadingPages() {
+        for location in ["https://calcpace.app/", "https://calcpace.app/activities/12", "https://calcpace.app/activities/x/breakdown",
+                         "https://calcpace.app/activities/12/breakdown/x", "https://calcpace.app//zones", "https://calcpace.app/xx/zones",
+                         "https://calcpace.app/zonesx", "https://calcpace.app/result", "https://calcpace.app/result/15k/50-00",
+                         "https://calcpace.app/result/10k/50", "https://calcpace.app/calculator", "https://calcpace.app/tools",
+                         "https://calcpace.app/%7Aones", "https://calcpace.app.evil.example/zones", "https://evil.example/zones"] {
+            XCTAssertFalse(SharePages.isReadingPage(URL(string: location), rootURL: root), location)
+        }
+        XCTAssertFalse(SharePages.isReadingPage(nil, rootURL: root))
+    }
+
     func testTheComponentsAreNamedForTheSite() {
         XCTAssertEqual(ShareImageComponent.name, "share-image")
         XCTAssertEqual(SharePublicImageComponent.name, "share-public-image")
+        XCTAssertEqual(SharePageImageComponent.name, "share-page-image")
     }
 }
 

@@ -27,7 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // runs, so the bar's middle becomes Record (RecordRouteDecisionHandler).
         // "share-public-image" hands the calculator's age grade picture to the
         // share sheet (from 1.1.1; "share-image" stays on a run's page only).
-        Hotwire.registerBridgeComponents([ShareImageComponent.self, AppleHealthComponent.self, PushComponent.self, AppleSignInComponent.self, RecorderComponent.self, SharePublicImageComponent.self])
+        Hotwire.registerBridgeComponents([ShareImageComponent.self, AppleHealthComponent.self, PushComponent.self, AppleSignInComponent.self, RecorderComponent.self, SharePublicImageComponent.self, SharePageImageComponent.self])
 
         // Before launch finishes, or iOS never hands the task over: the runs
         // recorded and not yet up go with the app closed.
