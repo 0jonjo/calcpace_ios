@@ -1,7 +1,0 @@
-NOVO: imagem do Raio-X e do Desempenho. No Raio-X de uma corrida e na aba Desempenho, toque em "Compartilhar" e escolha a imagem: abre a folha de compartilhar com os seus números.
-
-O que testar: compartilhe a imagem do Raio-X de uma corrida sua, a do Desempenho e a de um tempo digitado em Ferramentas › Raio-X de uma corrida.
-
-NEW: Breakdown and Performance pictures. On a run's Breakdown and on the Performance tab, tap "Share" and pick the picture: the share sheet opens with your numbers.
-
-What to test: share the picture of one of your runs' Breakdown, of Performance, and of a time typed in Tools › Breakdown of a run.
