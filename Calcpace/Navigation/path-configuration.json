@@ -12,14 +12,18 @@
     },
     {
       "patterns": [
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/activities/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/zones/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/result/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/race\\-calendar/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/guides/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/converter/?(?:\\?|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/registration/new/?(?:\\?|$)"
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/activities/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/zones/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/result/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/race\\-calendar/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/guides/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/converter/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/registration/new/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/tools/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/runs/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/performance/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/record/?(?:\\?(?!from=tools)|$)"
       ],
       "properties": {
         "presentation": "replace_root",
@@ -50,6 +54,24 @@
       ],
       "properties": {
         "presentation": "replace",
+        "pull_to_refresh_enabled": false
+      }
+    },
+    {
+      "patterns": [
+        "\\?(?:.*&)?signed_out=1(?:&|$)",
+        "\\?(?:.*&)?started=1(?:&|$)"
+      ],
+      "properties": {
+        "presentation": "replace_root",
+        "animated": false
+      }
+    },
+    {
+      "patterns": [
+        "^(/[A-Za-z-]+)?/settings/strava-import/?(\\?|$)"
+      ],
+      "properties": {
         "pull_to_refresh_enabled": false
       }
     }
