@@ -226,8 +226,9 @@ final class DemoAccountTests: XCTestCase {
     // filled by pasting (see the top) and its form sent.
     private func signIn(_ account: Account, app: XCUIApplication) {
         let webView = app.webViews.firstMatch
-        // The front page's calculator: a Cloudflare challenge has no field.
-        XCTAssertTrue(webView.textFields.firstMatch.waitForExistence(timeout: 60), "calcpace.app did not load")
+        // Tools' first card, the app's home: a Cloudflare challenge has none.
+        let breakdown = webView.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Breakdown of a run")).firstMatch
+        XCTAssertTrue(breakdown.waitForExistence(timeout: 60), "calcpace.app did not load")
         tapInMenu(control("Sign in", in: webView), "Sign in", app: app)
         XCTAssertTrue(text("Sign in to Calcpace", in: webView).waitForExistence(timeout: 60), "the sign-in page did not open")
 
