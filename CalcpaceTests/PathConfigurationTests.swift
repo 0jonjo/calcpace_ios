@@ -51,6 +51,8 @@ final class PathConfigurationTests: XCTestCase {
             XCTAssertFalse(properties.animated, path)
         }
         XCTAssertEqual(configuration.properties(for: "/session/new?signed_out=10").presentation, .default)
+        // Started on a tab: still the tab, with no bar.
+        XCTAssertTrue(configuration.properties(for: "/activities?started=1").tabRoot)
     }
 
     func testTheStravaImportIsNotPulledToRefresh() {
