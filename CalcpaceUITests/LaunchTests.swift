@@ -13,43 +13,36 @@ final class LaunchTests: XCTestCase {
         attachScreenshot(of: app, named: "home")
     }
 
-    // The front page's quick calculator, a screen pushed from it and back,
-    // then a tab of the bottom bar: what someone does in the first minute,
-    // and the part of the video worth watching.
-    func testPredictsARaceAndChangesTabs() throws {
+    // The app's first screen is Tools (the site's quick calculator is the
+    // browser's only): a tool pushed from it and back, then a tab of the
+    // bottom bar. What someone does in the first minute, and the part of the
+    // video worth watching.
+    func testOpensAToolAndChangesTabs() throws {
         let app = launch()
         let webView = app.webViews.firstMatch
-        XCTAssertFalse(app.navigationBars.firstMatch.exists, "the front page is a tab root: the site's header only")
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "Tools is a tab root: the site's header only")
 
-        // A 10K in 50:00, the known race the picker starts on.
-        tap(webView.buttons["50:00"].firstMatch)
-        tap(webView.buttons["Predict Marathon"].firstMatch)
-        // A link only the result draws: "VO2max" is on the page before it.
-        let details = webView.links.matching(NSPredicate(format: "label BEGINSWITH %@", "See full details")).firstMatch
-        XCTAssertTrue(details.waitForExistence(timeout: 30), "no prediction")
-        // The result is drawn under the button, below the fold. A slow drag
-        // held at its end, not a swipe, so the page stops where the finger does.
-        let from = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-        let to = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-        pause()
-        attachScreenshot(of: app, named: "prediction")
-
-        // The calculator is not a tab: it is pushed, under the app's bar.
-        tap(details)
-        let back = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 30), "the calculator did not open under a Back button")
+        // A tool is not a tab: it is pushed, under the app's bar
+        // (/result?from=tools, calcpace_web's path configuration).
+        tap(breakdown(in: webView))
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton'")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 30), "the tool did not open under a Back button")
+        // Tools gone first: the one web view moves to the new page.
+        XCTAssertTrue(breakdown(in: webView).waitForNonExistence(timeout: 30), "Tools stayed on screen")
+        XCTAssertTrue(webView.textFields.firstMatch.waitForExistence(timeout: 30), "the tool's form did not load")
         pause()
         attachScreenshot(of: app, named: "pushed")
 
         back.tap()
-        XCTAssertTrue(webView.buttons["Predict Marathon"].firstMatch.waitForExistence(timeout: 30), "back did not return to the front page")
+        XCTAssertTrue(breakdown(in: webView).waitForExistence(timeout: 30), "back did not return to Tools")
         pause()
-        XCTAssertFalse(app.navigationBars.firstMatch.exists, "the bar stayed on the front page after Back")
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "the bar stayed on Tools after Back")
 
         // A tab replaces the root: no bar, nothing to go back to.
-        tap(webView.links["Convert"].firstMatch)
-        XCTAssertTrue(webView.buttons["Predict Marathon"].firstMatch.waitForNonExistence(timeout: 30), "the converter did not open")
+        // Signed out, the tab is the runs' door (/join/runs).
+        tap(webView.links["Training"].firstMatch)
+        XCTAssertTrue(breakdown(in: webView).waitForNonExistence(timeout: 30), "Tools stayed on screen")
+        XCTAssertTrue(webView.staticTexts["Your runs live here"].firstMatch.waitForExistence(timeout: 30), "the Training tab did not open")
         pause()
         XCTAssertFalse(app.navigationBars.firstMatch.exists, "a tab opened under the app's bar")
         attachScreenshot(of: app, named: "tab")
@@ -61,11 +54,17 @@ final class LaunchTests: XCTestCase {
 
         let webView = waitForWebView(in: app)
 
-        // The calculator's fields: a Cloudflare challenge page also says
+        // Tools' first card: a Cloudflare challenge page also says
         // "calcpace.app", but has none.
-        XCTAssertTrue(webView.textFields.firstMatch.waitForExistence(timeout: 60), "calcpace.app did not load")
+        XCTAssertTrue(breakdown(in: webView).waitForExistence(timeout: 60), "calcpace.app did not load")
         XCTAssertFalse(webView.staticTexts["Just a moment..."].exists, "Cloudflare challenge instead of the site")
         return app
+    }
+
+    // "Breakdown of a run", Tools' first card (its link's label goes on with
+    // the card's text).
+    private func breakdown(in webView: XCUIElement) -> XCUIElement {
+        webView.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Breakdown of a run")).firstMatch
     }
 
     private func tap(_ element: XCUIElement) {
