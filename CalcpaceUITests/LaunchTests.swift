@@ -25,8 +25,10 @@ final class LaunchTests: XCTestCase {
         // A tool is not a tab: it is pushed, under the app's bar
         // (/result?from=tools, calcpace_web's path configuration).
         tap(breakdown(in: webView))
-        let back = app.navigationBars.buttons.firstMatch
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton'")).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 30), "the tool did not open under a Back button")
+        // Tools gone first: the one web view moves to the new page.
+        XCTAssertTrue(breakdown(in: webView).waitForNonExistence(timeout: 30), "Tools stayed on screen")
         XCTAssertTrue(webView.textFields.firstMatch.waitForExistence(timeout: 30), "the tool's form did not load")
         pause()
         attachScreenshot(of: app, named: "pushed")
@@ -37,8 +39,10 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(app.navigationBars.firstMatch.exists, "the bar stayed on Tools after Back")
 
         // A tab replaces the root: no bar, nothing to go back to.
+        // Signed out, the tab is the runs' door (/join/runs).
         tap(webView.links["Training"].firstMatch)
-        XCTAssertTrue(breakdown(in: webView).waitForNonExistence(timeout: 30), "the Training tab did not open")
+        XCTAssertTrue(breakdown(in: webView).waitForNonExistence(timeout: 30), "Tools stayed on screen")
+        XCTAssertTrue(webView.staticTexts["Your runs live here"].firstMatch.waitForExistence(timeout: 30), "the Training tab did not open")
         pause()
         XCTAssertFalse(app.navigationBars.firstMatch.exists, "a tab opened under the app's bar")
         attachScreenshot(of: app, named: "tab")
