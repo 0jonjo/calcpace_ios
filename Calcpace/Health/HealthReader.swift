@@ -35,6 +35,21 @@ final class HealthReader {
         try await store.requestAuthorization(toShare: [], read: Self.readTypes)
     }
 
+    /// Whether the HealthKit sheet was answered (.unnecessary: nothing left
+    /// to ask). Not what it allowed: HealthKit never says. nil when it can't tell.
+    func authorizationRequested() async -> Bool? {
+        await withCheckedContinuation { continuation in
+            store.getRequestStatusForAuthorization(toShare: [], read: Self.readTypes) { status, error in
+                switch (status, error) {
+                case (_, .some): continuation.resume(returning: nil)
+                case (.unnecessary, _): continuation.resume(returning: true)
+                case (.shouldRequest, _): continuation.resume(returning: false)
+                default: continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+
     /// Every workout since `anchor`; with none, those that started after `start`.
     /// The first read asks for every workout and keeps the recent ones here:
     /// with a date predicate, HealthKit's anchor stops at the last workout
@@ -144,7 +159,7 @@ final class HealthReader {
 
     // MARK: Private
 
-    private static func kind(_ type: HKWorkoutActivityType) -> WorkoutFacts.Kind {
+    static func kind(_ type: HKWorkoutActivityType) -> WorkoutFacts.Kind {
         switch type {
         case .running: return .running
         case .walking: return .walking
