@@ -3,9 +3,12 @@ import XCTest
 
 // Signed in to the real site with the shared demo account (calcpace_web's
 // User::DEMO_EMAIL): what only a signed-in athlete reaches, and what I1 left
-// to check. The runs list, its CSV export reaching the share sheet, the run
-// file picker, account deletion and the privacy policy, each in the app and
-// none in Safari, then signing out.
+// to check. The runs list, the run file picker, account deletion and the
+// privacy policy, each in the app and none in Safari, then signing out.
+//
+// The redesigned runs list (calcpace_web activities/redesign) has no CSV
+// export on a phone: the Export panel is for wider screens only, so the
+// share sheet check left with it.
 //
 // App Store and Google Play reviewers share this account, so the test leaves
 // it as it found it: it reads and never writes. No file is picked, no run is
@@ -60,10 +63,9 @@ final class DemoAccountTests: XCTestCase {
 
         // (a) The runs list, a tab root.
         tap(control("Training", in: webView), "the Training tab", in: webView)
-        XCTAssertTrue(text("My Activities", in: webView).waitForExistence(timeout: 60), "the runs list did not open")
+        XCTAssertTrue(runsList(in: webView).waitForExistence(timeout: 60), "the runs list did not open")
         attachScreenshot(of: app, named: "demo-activities")
 
-        checkCsvExport(app)
         checkFilePicker(app)
         checkAccountDeletion(app)
         checkPrivacyPolicy(app)
@@ -71,80 +73,28 @@ final class DemoAccountTests: XCTestCase {
         // (f) Signing out lands on the sign-in page.
         tapInMenu(control("Sign out", in: webView), "Sign out", app: app)
         XCTAssertTrue(text("Sign in to Calcpace", in: webView).waitForExistence(timeout: 60), "signing out did not reach the sign-in page")
-        XCTAssertFalse(control("Training", in: webView).exists, "still signed in after signing out")
+        // The app's bar keeps Training signed out too (/join/runs): the
+        // menu's Sign out is what an account alone has.
+        XCTAssertFalse(control("Sign out", in: webView).exists, "still signed in after signing out")
         signedOut = true
         attachScreenshot(of: app, named: "demo-signed-out")
     }
 
     // MARK: The checks
 
-    // (c) The list's Export, then its download link: the app fetches the CSV
-    // and hands it to the share sheet (CsvExportRouteDecisionHandler), which
-    // shows the file's name. A failed fetch shows an alert instead.
-    private func checkCsvExport(_ app: XCUIApplication) {
-        let webView = app.webViews.firstMatch
-        tap(control("Export", in: webView), "Export", in: webView)
-        let download = webView.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Download CSV")).firstMatch
-        tap(download, "the Download CSV link (the demo account has runs of its own)", in: webView)
-
-        // The sheet is another process's: hit tests in the app pass through
-        // it, so it is told by its own elements. The file's name is not a
-        // StaticText there (LP.CaptionBar.BottomCaption is an Other).
-        let sheet = app.otherElements["ActivityListView"]
-        let fileName = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "calcpace_activities")).firstMatch
-        let saveToFiles = app.buttons["Save to Files"]
-        let failure = app.alerts.firstMatch
-        let shown = waitForAny([fileName, saveToFiles, failure], timeout: 60)
-        attachScreenshot(of: app, named: "demo-csv-share-sheet")
-        guard let shown, shown != failure else {
-            attachHierarchy(of: app, named: "no-share-sheet")
-            return XCTFail(failure.exists ? "the export failed: \(failure.label)" : "no share sheet for the CSV")
-        }
-
-        // Closed: its file name and its actions gone. The ActivityListView
-        // around them stays in the tree after it closes (iOS 26), so it is
-        // no sign either way. Close if it has one; else dragged down from
-        // the file's row, a fast pan that no item takes for a tap; else a
-        // tap above it, on the empty middle of the site's header.
-        let closed = { !fileName.exists && !saveToFiles.exists }
-        let close = app.buttons["Close"]
-        var gone = false
-        if close.exists {
-            close.tap()
-            gone = waitUntil(timeout: 6, closed)
-        }
-        if !gone {
-            let top = sheet.exists && sheet.frame.height > 0 ? sheet.frame.minY + 40 : app.frame.height * 0.62
-            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: top))
-            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)),
-                       withVelocity: .fast, thenHoldForDuration: 0)
-            gone = waitUntil(timeout: 6, closed)
-        }
-        if !gone {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-            gone = waitUntil(timeout: 6, closed)
-        }
-        attachScreenshot(of: app, named: "demo-csv-share-sheet-closed")
-        guard gone else {
-            attachHierarchy(of: app, named: "share-sheet-open")
-            return XCTFail("the share sheet did not close")
-        }
-        XCTAssertTrue(text("My Activities", in: webView).waitForExistence(timeout: 15), "the runs list is gone after the share sheet")
-    }
-
-    // (b) "Add" beside the runs list's title, "Import file", and the file
-    // card's "Choose file": the system's document picker opens over the app,
-    // and is cancelled. Nothing is picked, nothing is sent. With the recorder
-    // switched on (RECORDER_ENTRY on the site), the app's tab bar has Record
-    // in its middle and the "+" ("Log") is hidden; "Add" opens the same
-    // sheet. With it off, the "+" is back in the bar and "Add" is hidden.
+    // (b) "Add" beside the runs list's title, the sheet's "Import file" row,
+    // and the file card's "Choose file": the system's document picker opens
+    // over the app, and is cancelled. Nothing is picked, nothing is sent. The
+    // row's label carries its subtitle ("Import file GPX, FIT or TCX…"), so it
+    // is matched by its start.
     private func checkFilePicker(_ app: XCUIApplication) {
         let webView = app.webViews.firstMatch
-        let add = control("Add", in: webView)
-        let log = control("Log", in: webView)
-        let door = waitForAny([add, log], timeout: 30) ?? add
-        tap(door, door == log ? "the Log tab" : "Add beside the runs list", in: webView)
-        tap(control("Import file", in: webView), "Import file", in: webView)
+        tap(control("Add", in: webView), "Add beside the runs list", in: webView)
+        let importFile = webView.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", "Import file",
+                                  [XCUIElement.ElementType.link, .button].map { NSNumber(value: $0.rawValue) }))
+            .firstMatch
+        tap(importFile, "Import file in the Add sheet", in: webView)
         let chooseFile = text("Choose file", in: webView)
         tap(chooseFile, "Choose file", in: webView)
 
@@ -178,7 +128,7 @@ final class DemoAccountTests: XCTestCase {
         XCTAssertTrue(chooseFile.waitForExistence(timeout: 15), "the import form is gone after cancelling")
 
         goBack(app)
-        XCTAssertTrue(text("My Activities", in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
+        XCTAssertTrue(runsList(in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
     }
 
     // (d) Settings, then "Delete account": the page opens pushed in the app,
@@ -203,7 +153,7 @@ final class DemoAccountTests: XCTestCase {
         goBack(app)
         XCTAssertTrue(app.navigationBars.staticTexts["Settings"].waitForExistence(timeout: 30), "Back did not return to Settings")
         goBack(app)
-        XCTAssertTrue(text("My Activities", in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
+        XCTAssertTrue(runsList(in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
     }
 
     // (e) The menu's "Privacy Policy": a pushed screen under the app's bar,
@@ -217,7 +167,7 @@ final class DemoAccountTests: XCTestCase {
         attachScreenshot(of: app, named: "demo-privacy")
 
         goBack(app)
-        XCTAssertTrue(text("My Activities", in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
+        XCTAssertTrue(runsList(in: webView).waitForExistence(timeout: 30), "Back did not return to the runs list")
     }
 
     // MARK: Signing in and out
@@ -242,11 +192,14 @@ final class DemoAccountTests: XCTestCase {
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         tap(webView.buttons["Sign in"], "the Sign in button", in: webView)
 
-        let training = control("Training", in: webView)
+        // Training is in the signed-out bar as well (/join/runs): signed in is
+        // the page's Sign in gone, the header's and the form's alike.
+        let signInControl = control("Sign in", in: webView)
+        let menu = control("Menu", in: webView)
         let refused = webView.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@",
                                                                "Try another email address or password", "Try again later", "Too many requests")).firstMatch
-        let landed = waitForAny([training, refused], timeout: 60)
-        guard landed == training else {
+        let signedIn = waitUntil(timeout: 60) { refused.exists || (menu.exists && !signInControl.exists) }
+        guard signedIn, !refused.exists else {
             attachScreenshot(of: app, named: "demo-sign-in-failed")
             return XCTFail(refused.exists ? "the site refused the demo sign-in: \(refused.label)" : "not signed in")
         }
@@ -339,6 +292,12 @@ final class DemoAccountTests: XCTestCase {
         return webView.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types.map { NSNumber(value: $0.rawValue) }))
             .firstMatch
+    }
+
+    // The redesigned runs list (activities/redesign): its title is "Training",
+    // as is the tab, so it is told by its "All time" period pill.
+    private func runsList(in webView: XCUIElement) -> XCUIElement {
+        control("All time", in: webView)
     }
 
     // Anything the page shows with that label: a heading, a label, a link.
