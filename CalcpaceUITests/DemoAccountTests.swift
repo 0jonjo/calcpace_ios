@@ -73,9 +73,10 @@ final class DemoAccountTests: XCTestCase {
         // (f) Signing out lands on the sign-in page.
         tapInMenu(control("Sign out", in: webView), "Sign out", app: app)
         XCTAssertTrue(text("Sign in to Calcpace", in: webView).waitForExistence(timeout: 60), "signing out did not reach the sign-in page")
-        // The app's bar keeps Training signed out too (/join/runs): the
-        // menu's Sign out is what an account alone has.
-        XCTAssertFalse(control("Sign out", in: webView).exists, "still signed in after signing out")
+        // The sign-in page above is reached only by the sign-out's redirect
+        // (/session/new?signed_out=1): no second check. Training is in the
+        // signed-out bar too (/join/runs), and that page hides its header,
+        // menu and all, so neither tells signed in from out.
         signedOut = true
         attachScreenshot(of: app, named: "demo-signed-out")
     }
