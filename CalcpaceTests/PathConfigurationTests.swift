@@ -13,7 +13,8 @@ final class PathConfigurationTests: XCTestCase {
     }
 
     func testTheFrontPageAndTheTabsAreRootsInEveryLanguage() {
-        for path in ["", "/", "/activities", "/zones", "/result", "/race-calendar", "/guides", "/converter", "/registration/new"] {
+        for path in ["", "/", "/activities", "/zones", "/result", "/race-calendar", "/guides", "/converter", "/registration/new",
+                     "/tools", "/join/runs", "/join/performance", "/join/record"] {
             for locale in ["", "/pt-BR", "/en", "/zh-TW", "/ru"] {
                 let properties = configuration.properties(for: locale + path)
                 XCTAssertTrue(properties.tabRoot, locale + path)
@@ -29,9 +30,41 @@ final class PathConfigurationTests: XCTestCase {
         XCTAssertTrue(configuration.properties(for: "/pt-BR/activities/?page=2").tabRoot)
     }
 
+    // A tool opened from Tools (the app's home) is pushed under Back, the
+    // same page reached from its tab is the tab: only from=tools right
+    // after the "?" tells them apart (calcpace_web's TabRoots).
+    func testAToolOpenedFromToolsIsPushed() {
+        for path in ["/result?from=tools", "/pt-BR/result?from=tools", "/converter?from=tools", "/result/?from=tools"] {
+            let properties = configuration.properties(for: path)
+            XCTAssertFalse(properties.tabRoot, path)
+            XCTAssertEqual(properties.presentation, .default, path)
+        }
+        XCTAssertTrue(configuration.properties(for: "/result?distance=10k&from=tools").tabRoot)
+    }
+
+    // The page a session ended on, and the tab an account started without a
+    // sign-up opens on: the whole stack goes, so Back leads nowhere stale.
+    func testSigningOutAndStartingReplaceTheStack() {
+        for path in ["/session/new?signed_out=1", "/pt-BR/session/new?x=1&signed_out=1", "/activities?started=1"] {
+            let properties = configuration.properties(for: path)
+            XCTAssertEqual(properties.presentation, .replaceRoot, path)
+            XCTAssertFalse(properties.animated, path)
+        }
+        XCTAssertEqual(configuration.properties(for: "/session/new?signed_out=10").presentation, .default)
+        // Started on a tab: still the tab, with no bar.
+        XCTAssertTrue(configuration.properties(for: "/activities?started=1").tabRoot)
+    }
+
+    func testTheStravaImportIsNotPulledToRefresh() {
+        XCTAssertFalse(configuration.properties(for: "/settings/strava-import").pullToRefreshEnabled)
+        XCTAssertFalse(configuration.properties(for: "/pt-BR/settings/strava-import?step=2").pullToRefreshEnabled)
+        XCTAssertTrue(configuration.properties(for: "/settings/strava").pullToRefreshEnabled)
+    }
+
     func testEverythingElseIsPushedWithPullToRefresh() {
         for path in ["/activities/new", "/activities/12", "/pt-BR/activities/12", "/result/10k/50-00", "/guides/pace-chart",
-                     "/calculator", "/settings", "/session/new", "/xx/activities", "/activities.csv"] {
+                     "/calculator", "/settings", "/session/new", "/xx/activities", "/activities.csv",
+                     "/tools/pace", "/tools/splits", "/join/runs/x", "/join"] {
             let properties = configuration.properties(for: path)
             XCTAssertFalse(properties.tabRoot, path)
             XCTAssertEqual(properties.presentation, .default, path)
