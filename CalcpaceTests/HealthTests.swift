@@ -516,3 +516,44 @@ final class HealthLinkStoreTests: XCTestCase {
         XCTAssertEqual(store.token, "this install", "only once")
     }
 }
+
+/// POST /health_connect/reads: what a read found, told whatever it found.
+final class ReadReportTests: XCTestCase {
+    private func json(_ report: ReadReport) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ReadReport.encode(report))) as? [String: Any])
+    }
+
+    func testAnEmptyReadIsStillAReport() throws {
+        let body = try json(.read(scope: "initial", workouts: [], requested: true, appVersion: "1.1.4 (13)"))
+        XCTAssertEqual(body["outcome"] as? String, "ok")
+        XCTAssertEqual(body["scope"] as? String, "initial")
+        XCTAssertEqual(body["app_version"] as? String, "1.1.4 (13)")
+        XCTAssertEqual(body["sessions"] as? [String: Int], ["running": 0, "walking": 0])
+        XCTAssertEqual(body["origins"] as? [String], [])
+        XCTAssertEqual(body["permissions"] as? [String: Bool], ["requested": true])
+        XCTAssertNil(body["error"])
+    }
+
+    // Runs and walks only, as the privacy page says.
+    func testRunsAndWalksCountedTheirAppsNamedAnotherSportLeftOut() throws {
+        let workouts = [
+            ReadReport.Workout(kind: .running, origin: "com.garmin.connect.mobile"),
+            ReadReport.Workout(kind: .running, origin: "com.apple.health.0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"),
+            ReadReport.Workout(kind: .walking, origin: "com.apple.health.11111111-2222-3333-4444-555555555555"),
+            ReadReport.Workout(kind: .other, origin: "com.strava.stravaride")
+        ]
+        let body = try json(.read(scope: "changes", workouts: workouts, requested: nil, appVersion: "1.1.4"))
+        XCTAssertEqual(body["sessions"] as? [String: Int], ["running": 2, "walking": 1])
+        XCTAssertEqual(body["origins"] as? [String], ["com.apple.health", "com.garmin.connect.mobile"])
+        XCTAssertNil(body["permissions"], "HealthKit couldn't tell: nothing said")
+    }
+
+    func testAFailureSaysItsDomainAndCodeNeverItsMessage() throws {
+        let error = NSError(domain: "com.apple.healthkit", code: 6, userInfo: [NSLocalizedDescriptionKey: "secret detail"])
+        let body = try json(.failed(error, appVersion: "1.1.4"))
+        XCTAssertEqual(body["outcome"] as? String, "error")
+        XCTAssertEqual(body["error"] as? String, "com.apple.healthkit:6")
+        XCTAssertNil(body["sessions"])
+        XCTAssertFalse(String(decoding: try XCTUnwrap(ReadReport.encode(.failed(error, appVersion: "1"))), as: UTF8.self).contains("secret"))
+    }
+}

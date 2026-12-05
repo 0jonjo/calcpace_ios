@@ -68,10 +68,11 @@ final class PushTests: XCTestCase {
         return app
     }
 
-    // The home page's quick calculator: its fields are the first thing it draws.
+    // The app's home is Tools: its first card, "Breakdown of a run".
     private func assertOnHome(_ app: XCUIApplication) {
         waitForWebView(in: app)
-        XCTAssertTrue(app.webViews.firstMatch.textFields.firstMatch.waitForExistence(timeout: 60), "calcpace.app did not load")
+        let breakdown = app.webViews.firstMatch.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Breakdown of a run")).firstMatch
+        XCTAssertTrue(breakdown.waitForExistence(timeout: 60), "calcpace.app did not load")
     }
 
     // The server's payload, with a body of its own to find the banner by:

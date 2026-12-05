@@ -43,6 +43,10 @@ final class HealthTests: XCTestCase {
         XCTAssertTrue(words.contains("deleted=true"), status.label)
         XCTAssertTrue(words.contains("unlinked=true"), status.label)
         XCTAssertTrue(words.contains("bearer=true"), status.label)
+        // Every read is reported, apart from the uploads: the first one's
+        // counts are the 30 days' runs (the one still without distance
+        // included) and walk, never the ride.
+        XCTAssertTrue(words.contains("report=initial/3/1"), status.label)
         // Before the 30 days: the run of 41 days ago, not the walk, nor the
         // run of four years ago; as initial, so no notification.
         XCTAssertTrue(words.contains("history=100"), status.label)

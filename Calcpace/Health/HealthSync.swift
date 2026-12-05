@@ -105,7 +105,11 @@ actor HealthSync {
         } catch {
             // The phone is locked (Apple Health is encrypted then), or no
             // permission was ever answered: next time.
+            await report(.failed(error, appVersion: ReadReport.appVersion), token: token)
             return .failedToRead
+        }
+        let read = changes.workouts.map {
+            ReadReport.Workout(kind: HealthReader.kind($0.workoutActivityType), origin: $0.sourceRevision.source.bundleIdentifier)
         }
 
         let now = Int(Date().timeIntervalSince1970)
@@ -153,11 +157,22 @@ actor HealthSync {
         case .unlink: if links.token == token { await forget() }
         case .retry: break
         }
+        // After the uploads, which never wait on it.
+        await report(.read(scope: anchor == nil ? "initial" : "changes", workouts: read,
+                           requested: await reader.authorizationRequested(), appVersion: ReadReport.appVersion), token: token)
         if overall == .advance, await Self.onScreen, SyncPlan.historyDue(last: lastHistory, now: Date()) {
             lastHistory = Date()
             await readHistory(token: token, from: links.history ?? SyncPlan.history(from: initialStart))
         }
         return .sent(overall)
+    }
+
+    /// Every read is told to the server, a run found or not (ReadReport):
+    /// best effort, its answer changes nothing. A link forgotten meanwhile
+    /// (a 401, the page) hears nothing more.
+    private func report(_ report: ReadReport, token: String) async {
+        guard links.token == token else { return }
+        _ = await uploader.report(report, token: token)
     }
 
     /// The runs before the initial read, a window at a time, newest first

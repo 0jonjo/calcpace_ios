@@ -109,6 +109,7 @@ enum HealthHarness {
 /// process, behind the uploader's own URLSession only.
 final class FakeHealthServer: URLProtocol {
     struct Received {
+        let path: String
         let authorization: String?
         let body: [String: Any]
     }
@@ -134,12 +135,22 @@ final class FakeHealthServer: URLProtocol {
         set { lock.lock(); _status = newValue; lock.unlock() }
     }
 
+    /// POST /health_connect/sessions, apart from the read reports.
+    static var uploads: [Received] {
+        received.filter { $0.path.hasSuffix("health_connect/sessions") }
+    }
+
+    /// POST /health_connect/reads (ReadReport).
+    static var reports: [Received] {
+        received.filter { $0.path.hasSuffix("health_connect/reads") }
+    }
+
     static var sessions: [[String: Any]] {
-        received.flatMap { $0.body["sessions"] as? [[String: Any]] ?? [] }
+        uploads.flatMap { $0.body["sessions"] as? [[String: Any]] ?? [] }
     }
 
     static var deleted: [String] {
-        received.flatMap { $0.body["deleted"] as? [String] ?? [] }
+        uploads.flatMap { $0.body["deleted"] as? [String] ?? [] }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -150,7 +161,7 @@ final class FakeHealthServer: URLProtocol {
         let data = request.httpBody ?? Self.read(request.httpBodyStream)
         let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         Self.lock.lock()
-        Self._received.append(Received(authorization: request.value(forHTTPHeaderField: "Authorization"), body: body))
+        Self._received.append(Received(path: request.url?.path ?? "", authorization: request.value(forHTTPHeaderField: "Authorization"), body: body))
         let status = Self._status
         Self.lock.unlock()
 
@@ -247,7 +258,12 @@ final class HealthHarnessViewController: UIViewController {
             let run = sent.first { $0["type"] as? String == "running" }
             let route = run?["route"] as? [[Any]] ?? []
             let routeShape = route.allSatisfy { $0.count == 3 && $0[0] is Int && $0[1] is Double && $0[2] is Double }
-            let firstInitial = FakeHealthServer.received.first?.body["initial"] as? Bool
+            let firstInitial = FakeHealthServer.uploads.first?.body["initial"] as? Bool
+            // The first read's report: what the 30 days held, the ride and
+            // the history left out ("initial/3/1": three runs, one walk).
+            let firstReport = FakeHealthServer.reports.first?.body
+            let reportCounts = firstReport?["sessions"] as? [String: Int] ?? [:]
+            let report = "\(firstReport?["scope"] as? String ?? "none")/\(reportCounts["running"] ?? -1)/\(reportCounts["walking"] ?? -1)"
 
             // What their apps save after the workouts: the walk's route, the
             // run's distance. The route's observer may sync first: whatever
@@ -288,7 +304,7 @@ final class HealthHarnessViewController: UIViewController {
             // there ("100": the run only), and always as initial.
             let everSent = Set(FakeHealthServer.sessions.compactMap { $0["id"] as? String })
             let history = historyIds.map { everSent.contains($0) ? "1" : "0" }.joined()
-            let historyUploads = FakeHealthServer.received.filter { received in
+            let historyUploads = FakeHealthServer.uploads.filter { received in
                 (received.body["sessions"] as? [[String: Any]] ?? []).contains { $0["id"] as? String == historyIds[0] }
             }
             let historyInitial = !historyUploads.isEmpty && historyUploads.allSatisfy { $0.body["initial"] as? Bool == true }
@@ -309,6 +325,7 @@ final class HealthHarnessViewController: UIViewController {
                 "unlinked=\(unlinked)",
                 "history=\(history)",
                 "historyinitial=\(historyInitial)",
+                "report=\(report)",
                 "bearer=\(bearer)"
             ].joined(separator: " "))
         } catch {
