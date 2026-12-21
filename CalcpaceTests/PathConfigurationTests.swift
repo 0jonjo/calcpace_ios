@@ -13,7 +13,7 @@ final class PathConfigurationTests: XCTestCase {
     }
 
     func testTheFrontPageAndTheTabsAreRootsInEveryLanguage() {
-        for path in ["", "/", "/activities", "/zones", "/result", "/race-calendar", "/guides", "/converter", "/registration/new",
+        for path in ["", "/", "/activities", "/zones", "/result", "/guides", "/converter", "/registration/new",
                      "/tools", "/join/runs", "/join/performance", "/join/record"] {
             for locale in ["", "/pt-BR", "/en", "/zh-TW", "/ru"] {
                 let properties = configuration.properties(for: locale + path)
@@ -21,6 +21,14 @@ final class PathConfigurationTests: XCTestCase {
                 XCTAssertEqual(properties.presentation, .replaceRoot, locale + path)
                 XCTAssertFalse(properties.animated, locale + path)
             }
+        }
+    }
+
+    // The race calendar is gone: the site sends its addresses to the front
+    // page, so they open as one.
+    func testTheOldRaceCalendarOpensAsTheFrontPage() {
+        for path in ["/race-calendar", "/pt-BR/race-calendar/sao-silvestre", "/race-calendar?from=tools"] {
+            XCTAssertTrue(configuration.properties(for: path).tabRoot, path)
         }
     }
 
