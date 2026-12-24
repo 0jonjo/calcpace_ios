@@ -44,9 +44,12 @@ enum SyncPlan {
         case 200 ... 299: return .advance
         // The link is gone (signed out, disconnected on the account page).
         case 401: return .unlink
-        // Our own payload refused, or an account without a profile: sending
-        // it again would loop for ever. The server is the judge; move on.
-        case 400, 409, 413, 422: return .advance
+        // Our own payload refused: sending it again would loop for ever. The
+        // server is the judge; move on.
+        case 400, 413, 422: return .advance
+        // An account without a profile yet: moving on would lose the runs
+        // for good, so they wait for it and are read again.
+        case 409: return .retry
         // 429, 5xx, a redirect, no answer: later.
         default: return .retry
         }
@@ -60,13 +63,6 @@ enum SyncPlan {
     /// Where the initial read starts.
     static func initialStart(now: Date) -> Date {
         now.addingTimeInterval(-Double(initialDays) * day)
-    }
-
-    /// What an HTTP answer means for a history window: as `after`, except
-    /// that an account without a profile yet (409) keeps the window for
-    /// later instead of losing years of runs.
-    static func historyAfter(_ status: Int) -> After {
-        status == 409 ? .retry : after(status)
     }
 
     /// Whether a history pass may start, the last one having started at `last`.

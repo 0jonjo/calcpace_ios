@@ -86,12 +86,12 @@ final class AppleSignInExchangeTests: XCTestCase {
         let auth = AppAuth(rootURL: root, defaults: defaults)
         let failed = URL(string: "https://calcpace.app/app_auth/failed")!
 
-        XCTAssertEqual(AppleSignInExchange.destination(ticket: ticket, rootURL: root, redeem: auth.redeemLocation), failed,
+        XCTAssertEqual(AppleSignInExchange.destination(ticket: ticket, rootURL: root, redeem: { auth.redeemLocation(ticket: $0) }), failed,
                        "no sign-in of ours waiting")
 
         XCTAssertNotNil(auth.beginApple())
-        XCTAssertEqual(AppleSignInExchange.destination(ticket: nil, rootURL: root, redeem: auth.redeemLocation), failed)
-        let redeem = AppleSignInExchange.destination(ticket: ticket, rootURL: root, redeem: auth.redeemLocation)
+        XCTAssertEqual(AppleSignInExchange.destination(ticket: nil, rootURL: root, redeem: { auth.redeemLocation(ticket: $0) }), failed)
+        let redeem = AppleSignInExchange.destination(ticket: ticket, rootURL: root, redeem: { auth.redeemLocation(ticket: $0) })
         XCTAssertTrue(AppAuthPaths.isRedeem(redeem.absoluteString), redeem.absoluteString)
         XCTAssertTrue(auth.takeExpectedRedeem(redeem), "the one redeem the route handler lets through")
     }

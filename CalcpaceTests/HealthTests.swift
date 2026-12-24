@@ -315,10 +315,11 @@ final class SyncPlanTests: XCTestCase {
         XCTAssertEqual(SyncPlan.after(200), .advance)
         XCTAssertEqual(SyncPlan.after(204), .advance)
         XCTAssertEqual(SyncPlan.after(401), .unlink)
-        for status in [400, 409, 413, 422] {
+        for status in [400, 413, 422] {
             XCTAssertEqual(SyncPlan.after(status), .advance, "\(status)")
         }
-        for status in [SyncPlan.noAnswer, 302, 403, 429, 500, 503] {
+        // 409: no profile yet. The runs, and the history, wait for it.
+        for status in [SyncPlan.noAnswer, 302, 403, 409, 429, 500, 503] {
             XCTAssertEqual(SyncPlan.after(status), .retry, "\(status)")
         }
     }
@@ -365,14 +366,6 @@ final class SyncPlanTests: XCTestCase {
         XCTAssertTrue(SyncPlan.historyDue(last: now.addingTimeInterval(60), now: now), "a clock set back")
     }
 
-    // An account without a profile yet keeps its history for later.
-    func testAHistoryWindowRefusedForWantOfAProfileIsKept() {
-        XCTAssertEqual(SyncPlan.historyAfter(409), .retry)
-        XCTAssertEqual(SyncPlan.historyAfter(200), .advance)
-        XCTAssertEqual(SyncPlan.historyAfter(422), .advance)
-        XCTAssertEqual(SyncPlan.historyAfter(401), .unlink)
-        XCTAssertEqual(SyncPlan.historyAfter(429), .retry)
-    }
 }
 
 final class LinkGateTests: XCTestCase {

@@ -9,8 +9,7 @@ import XCTest
 // to the real site with the shared demo account (calcpace_web's
 // User::DEMO_EMAIL), whose seed (GuestResetJob) fills every panel: the
 // home, the runs list, a run with its route (the GPX "Lisboa Corrida"),
-// Performance, the race calendar (narrowed to the store's part of the
-// world) and the Apple Health guide (in English only:
+// Performance and the Apple Health guide (in English only:
 // Language.appleHealthShot). On the way it checks what the shots once
 // showed wrong: the home under the sign-in's bar, a run titled with the
 // site's name, a Back from the site under the app's.
@@ -66,13 +65,6 @@ final class StoreScreenshotTests: XCTestCase {
         let performance: String
         let performanceTitle: String
         let siteBack: String
-        let calendar: String
-        let calendarTitle: String
-        // The calendar narrowed to the store's own part of the world, which
-        // also drops its "Races near you" block: that one follows the
-        // runner's IP (CF-IPCountry), and the CI's is in the United States.
-        let calendarFilter: String
-        let calendarPlace: String
         let settings: String
         // Settings lives outside the site's /pt-BR prefix, so it and the
         // guide it links to are drawn in the profile's language, the demo
@@ -104,10 +96,6 @@ final class StoreScreenshotTests: XCTestCase {
             performance: "Performance",
             performanceTitle: "Your performance",
             siteBack: "← Back",
-            calendar: "Calendar",
-            calendarTitle: "Race Calendar",
-            calendarFilter: "Filter by continent",
-            calendarPlace: "North America",
             settings: "Settings",
             appleHealthShot: true,
             appleHealthRow: "Apple Health",
@@ -136,10 +124,6 @@ final class StoreScreenshotTests: XCTestCase {
             performance: "Desempenho",
             performanceTitle: "Seu desempenho",
             siteBack: "← Voltar",
-            calendar: "Calendário",
-            calendarTitle: "Calendário de Corridas",
-            calendarFilter: "Filtrar por país",
-            calendarPlace: "Brasil",
             settings: "Configurações",
             appleHealthShot: false,
             appleHealthRow: "App Saúde",
@@ -252,15 +236,7 @@ final class StoreScreenshotTests: XCTestCase {
         settle(4)
         shot("03-performance")
 
-        // 6. The race calendar, narrowed to the store's part of the world.
-        tap(control(language.calendar, in: webView), "the \(language.calendar) tab", in: webView)
-        XCTAssertTrue(text(language.calendarTitle, in: webView).waitForExistence(timeout: 60), "the race calendar did not open")
-        choose(language.calendarPlace, in: language.calendarFilter, app: app)
-        XCTAssertTrue(text(language.calendarTitle, in: webView).waitForExistence(timeout: 60), "the filtered calendar did not open")
-        settle(3)
-        shot("07-race-calendar")
-
-        // 7. Apple Health: Settings, its Apple Health row (iOS app only), and
+        // 6. Apple Health: Settings, its Apple Health row (iOS app only), and
         // the guide that page links to. Nothing is linked.
         if language.appleHealthShot {
             shootAppleHealthGuide(app)
@@ -298,7 +274,7 @@ final class StoreScreenshotTests: XCTestCase {
             goBack(app)
             _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 5)
         }
-        XCTAssertTrue(text(language.calendarTitle, in: webView).waitForExistence(timeout: 30), "Back did not return to the race calendar")
+        XCTAssertTrue(text(language.performanceTitle, in: webView).waitForExistence(timeout: 30), "Back did not return to Performance")
     }
 
     // MARK: Signing in and out (DemoAccountTests', in the run's language)
@@ -436,37 +412,6 @@ final class StoreScreenshotTests: XCTestCase {
                           file: file, line: line)
         }
         tap(element, "\(name) in the menu", in: webView, file: file, line: line)
-    }
-
-    // An option of one of the page's <select>s, by the select's aria-label:
-    // WebKit opens it as a menu on the iPhone, or as a wheel. The select is
-    // an "Other" in the page's tree, its option the value.
-    private func choose(_ option: String, in selectLabel: String, app: XCUIApplication,
-                        file: StaticString = #filePath, line: UInt = #line) {
-        let webView = app.webViews.firstMatch
-        let select = text(selectLabel, in: webView)
-        tap(select, "the \"\(selectLabel)\" filter", in: webView, file: file, line: line)
-
-        let wheel = app.pickerWheels.firstMatch
-        // Not a static text: a line of the page that reads the same would do.
-        let item = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ AND elementType IN %@", option,
-                                  [XCUIElement.ElementType.menuItem, .button, .cell].map { NSNumber(value: $0.rawValue) }))
-            .firstMatch
-        guard waitForAny([wheel, item], timeout: 10) != nil else {
-            debug("no-select-menu")
-            return XCTFail("\"\(selectLabel)\" opened no menu with \(option)", file: file, line: line)
-        }
-        if wheel.exists {
-            wheel.adjust(toPickerWheelValue: option)
-            let done = app.toolbars.buttons.firstMatch
-            if done.exists { done.tap() }
-        } else {
-            item.tap()
-        }
-        let chosen = waitUntil(timeout: 30) { (select.value as? String) == option }
-        if !chosen { debug("not-chosen") }
-        XCTAssertTrue(chosen, "\"\(selectLabel)\" did not change to \(option)", file: file, line: line)
     }
 
     private func backButton(_ app: XCUIApplication) -> XCUIElement {

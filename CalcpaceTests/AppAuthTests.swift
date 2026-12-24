@@ -35,6 +35,31 @@ final class AppAuthPathsTests: XCTestCase {
         XCTAssertNil(AppAuthPaths.provider(of: "\(site)/xx/app_auth/google"))
     }
 
+    func testConnectButtonsMatchWithOrWithoutLocale() {
+        XCTAssertEqual(AppAuthPaths.connection(of: "\(site)/app_auth/connect/garmin"), "garmin")
+        XCTAssertEqual(AppAuthPaths.connection(of: "\(site)/pt-BR/app_auth/connect/strava"), "strava")
+        for path in ["/app_auth/garmin", "/app_auth/connect/google", "/app_auth/connect/apple", "/app_auth/connect/garmin/", "/app_auth/connect",
+                     "//app_auth/connect/garmin", "/app_auth/connect/redeem", "/app_auth/connect/garmin%0a", "/xx/app_auth/connect/garmin"] {
+            XCTAssertNil(AppAuthPaths.connection(of: site + path), path)
+        }
+        XCTAssertNil(AppAuthPaths.connection(of: "\(site)/app_auth/strava"), "a sign-in button is not a connection")
+        XCTAssertNil(AppAuthPaths.provider(of: "\(site)/app_auth/connect/strava"), "nor the other way round")
+    }
+
+    // Unguarded, a link to it on any page would connect someone else's Garmin.
+    func testTheConnectionRedeemIsGuardedLikeTheSignIns() {
+        XCTAssertTrue(AppAuthPaths.isRedeem("\(site)/app_auth/connect/redeem?ticket=a&verifier=b"))
+        XCTAssertTrue(AppAuthPaths.isRedeem("\(site)/de/app_auth/connect/redeem"))
+        for path in ["/app_auth/connect//redeem", "/app_auth/connect/redeem/", "/app_auth/connect/connect/redeem", "/connect/redeem"] {
+            XCTAssertFalse(AppAuthPaths.isRedeem(site + path), path)
+        }
+        for path in ["/app_auth/connect/redeem", "/app_auth/connect/garmin", "/app_auth/connect%2Fredeem", "//app_auth/connect/redeem"] {
+            XCTAssertTrue(AppAuthPaths.isGuarded(site + path + "?ticket=a", host: host), path)
+        }
+        XCTAssertNil(AppAuthPaths.redeemSucceeded("\(site)/app_auth/connect/redeem?ticket=a"))
+        XCTAssertEqual(AppAuthPaths.redeemSucceeded("\(site)/settings/garmin"), true)
+    }
+
     func testOnlyTheExactRedeemAndCallbackPathsCount() {
         XCTAssertTrue(AppAuthPaths.isRedeem("\(site)/app_auth/redeem?ticket=a&verifier=b"))
         XCTAssertTrue(AppAuthPaths.isRedeem("\(site)/es/app_auth/redeem"))
@@ -185,7 +210,7 @@ final class AppAuthTests: XCTestCase {
 
     private func callbackTicket(_ url: String) -> String? {
         guard let callback = URL(string: url) else { return nil }
-        return AppAuth.ticket(fromCallback: callback, rootURL: URL(string: "https://calcpace.app")!)
+        return AppAuth.callback(from: callback, rootURL: URL(string: "https://calcpace.app")!)?.ticket
     }
 
     private func verifier(of redeem: URL) -> String {
@@ -193,7 +218,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testBeginOpensTheStartPageWithAChallengeForIos() throws {
-        let start = try XCTUnwrap(auth.begin(provider: "strava"))
+        let start = try XCTUnwrap(auth.begin(.signIn(provider: "strava")))
         XCTAssertEqual(start.scheme, "https")
         XCTAssertEqual(start.host, "calcpace.app")
         XCTAssertEqual(start.path, "/app_auth/start")
@@ -208,14 +233,14 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testOnlyGoogleAndStrava() {
-        XCTAssertNotNil(auth.begin(provider: "google"))
-        XCTAssertNil(auth.begin(provider: "facebook"))
-        XCTAssertNil(auth.begin(provider: ""))
-        XCTAssertNil(auth.begin(provider: "Google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
+        XCTAssertNil(auth.begin(.signIn(provider: "facebook")))
+        XCTAssertNil(auth.begin(.signIn(provider: "")))
+        XCTAssertNil(auth.begin(.signIn(provider: "Google")))
     }
 
     func testAppleHasNoStartPage() {
-        XCTAssertNil(auth.begin(provider: "apple"))
+        XCTAssertNil(auth.begin(.signIn(provider: "apple")))
     }
 
     // Sign in with Apple: the challenge is the nonce Apple signs into the
@@ -229,7 +254,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testBeginAppleStartsOverLikeAnyOtherSignIn() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
         let challenge = try XCTUnwrap(auth.beginApple())
         XCTAssertNotEqual(auth.beginApple(), challenge, "each gets its own")
@@ -243,8 +268,8 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testEachSignInGetsItsOwnVerifier() throws {
-        let first = try XCTUnwrap(auth.begin(provider: "google"))
-        let second = try XCTUnwrap(auth.begin(provider: "google"))
+        let first = try XCTUnwrap(auth.begin(.signIn(provider: "google")))
+        let second = try XCTUnwrap(auth.begin(.signIn(provider: "google")))
         XCTAssertNotEqual(query(first)["challenge"], query(second)["challenge"])
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
         XCTAssertEqual(Pkce.challenge(for: verifier(of: redeem)), query(second)["challenge"])
@@ -283,13 +308,13 @@ final class AppAuthTests: XCTestCase {
 
     func testARedeemNeedsASignInOfOurs() {
         XCTAssertNil(auth.redeemLocation(ticket: ticket))
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertNil(auth.redeemLocation(ticket: "short"))
         XCTAssertNil(auth.redeemLocation(ticket: "\(ticket)&verifier=x"))
     }
 
     func testTheRedeemCarriesTheTicketAndVerifier() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
         XCTAssertEqual(redeem.scheme, "https")
         XCTAssertEqual(redeem.host, "calcpace.app")
@@ -301,11 +326,11 @@ final class AppAuthTests: XCTestCase {
 
     // As long as the site keeps the challenge bound, and no longer.
     func testTheVerifierExpiresAfterThirtyMinutes() throws {
-        XCTAssertNotNil(auth.begin(provider: "strava"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "strava")))
         clock += 30 * 60
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
 
-        XCTAssertNotNil(auth.begin(provider: "strava"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "strava")))
         clock += 30 * 60 + 1
         XCTAssertNil(auth.redeemLocation(ticket: ticket))
         clock -= 30 * 60
@@ -313,7 +338,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testAClockThatWentBackIsNotFresh() {
-        XCTAssertNotNil(auth.begin(provider: "strava"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "strava")))
         clock -= 60
         XCTAssertNil(auth.redeemLocation(ticket: ticket))
     }
@@ -321,9 +346,9 @@ final class AppAuthTests: XCTestCase {
     // A sign-in started over forgets the redeem the last one built and was
     // waiting on.
     func testANewSignInForgetsTheLastOnesRedeem() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
-        XCTAssertNotNil(auth.begin(provider: "strava"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "strava")))
         XCTAssertFalse(auth.takeExpectedRedeem(redeem))
 
         auth.visitCompleted(URL(string: "https://calcpace.app/")!)
@@ -331,7 +356,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testAFailedVisitEndsTheRedeemAndKeepsTheVerifier() {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
         auth.visitFailed()
         auth.visitCompleted(URL(string: "https://calcpace.app/")!)
@@ -339,7 +364,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testTheExpectedRedeemIsTakenOnceAndExactly() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
         XCTAssertFalse(auth.takeExpectedRedeem(URL(string: redeem.absoluteString + "&x=1")!))
         XCTAssertFalse(auth.takeExpectedRedeem(URL(string: "https://calcpace.app/app_auth/redeem?ticket=\(ticket)&verifier=x")!))
@@ -349,13 +374,13 @@ final class AppAuthTests: XCTestCase {
 
     func testNoRedeemIsExpectedBeforeOneIsBuilt() {
         XCTAssertFalse(auth.takeExpectedRedeem(URL(string: "https://calcpace.app/app_auth/redeem?ticket=\(ticket)&verifier=x")!))
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertFalse(auth.takeExpectedRedeem(URL(string: "https://calcpace.app/app_auth/redeem?ticket=\(ticket)&verifier=x")!))
     }
 
     // A bogus callback must not wipe the verifier before the real one arrives.
     func testACallbackNeverSpendsTheVerifier() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertNil(callbackTicket("https://calcpace.app/app_auth/callback?ticket=bogus"))
         XCTAssertNotNil(callbackTicket("https://calcpace.app/app_auth/callback?ticket=\(ticket)"))
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
@@ -363,7 +388,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testAGoodRedeemSpendsTheVerifier() {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
         auth.visitCompleted(URL(string: "https://calcpace.app/app_auth/redeem?ticket=\(ticket)")!)
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket), "still under app_auth: not judged yet")
@@ -373,7 +398,7 @@ final class AppAuthTests: XCTestCase {
     }
 
     func testAFailedRedeemKeepsTheVerifier() {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
         auth.visitCompleted(URL(string: "https://calcpace.app/session/new")!)
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
@@ -382,12 +407,94 @@ final class AppAuthTests: XCTestCase {
     // Only the first landing after a redeem counts; ordinary visits with no
     // redeem in flight leave the verifier alone.
     func testOnlyTheVisitAfterARedeemIsJudged() {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         auth.visitCompleted(URL(string: "https://calcpace.app/")!)
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
 
         auth.visitCompleted(URL(string: "https://calcpace.app/pt-BR/session/new")!)
         auth.visitCompleted(URL(string: "https://calcpace.app/")!)
         XCTAssertNotNil(auth.redeemLocation(ticket: ticket), "the failure was the judged visit")
+    }
+
+    // MARK: Connecting an account
+
+    private func callback(_ url: String) -> AppAuth.Callback? {
+        URL(string: url).flatMap { AppAuth.callback(from: $0, rootURL: root) }
+    }
+
+    func testAConnectionStartsAndRedeemsAtItsOwnAddresses() throws {
+        let start = try XCTUnwrap(auth.begin(.connect(account: "garmin")))
+        XCTAssertEqual(start.path, "/app_auth/start")
+        let items = query(start)
+        XCTAssertEqual(items["connect"], "garmin")
+        XCTAssertNil(items["provider"])
+        XCTAssertEqual(items["platform"], "ios_https")
+
+        let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+        XCTAssertEqual(redeem.path, "/app_auth/connect/redeem")
+        XCTAssertEqual(query(redeem)["ticket"], ticket)
+        XCTAssertEqual(Pkce.challenge(for: verifier(of: redeem)), items["challenge"])
+        XCTAssertTrue(auth.takeExpectedRedeem(redeem))
+    }
+
+    func testOnlyGarminAndStravaCanBeConnected() {
+        XCTAssertNotNil(auth.begin(.connect(account: "strava")))
+        for account in ["google", "apple", "Garmin", "", "garmin|strava"] {
+            XCTAssertNil(auth.begin(.connect(account: account)), account)
+        }
+    }
+
+    func testACallbackSaysWhatItConnects() {
+        let base = "https://calcpace.app/app_auth/callback?ticket=\(ticket)"
+        XCTAssertEqual(callback(base), AppAuth.Callback(ticket: ticket, connect: nil))
+        XCTAssertEqual(callback("\(base)&connect=garmin"), AppAuth.Callback(ticket: ticket, connect: "garmin"))
+        for suffix in ["&connect=", "&connect", "&connect=google", "&connect=garmin&connect=garmin", "&connect=garmin&connect=strava"] {
+            XCTAssertNil(callback(base + suffix), suffix)
+        }
+    }
+
+    // What the browser hands over, callback to redeem, for each kind of trip.
+    func testACallbackIsRedeemedAsWhatItIsFor() throws {
+        let base = "https://calcpace.app/app_auth/callback?ticket=\(ticket)"
+        let connection = try XCTUnwrap(callback("\(base)&connect=garmin"))
+        let signIn = try XCTUnwrap(callback(base))
+
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        XCTAssertNil(auth.redeemLocation(answering: signIn))
+        XCTAssertEqual(auth.redeemLocation(answering: connection)?.path, "/app_auth/connect/redeem")
+
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
+        XCTAssertNil(auth.redeemLocation(answering: connection))
+        XCTAssertEqual(auth.redeemLocation(answering: signIn)?.path, "/app_auth/redeem")
+    }
+
+    // A sign-in's ticket must never go to the connection's redeem, nor a
+    // connection's sign anyone in.
+    func testACallbackForSomethingElseIsNotRedeemed() {
+        XCTAssertNotNil(auth.begin(.signIn(provider: "strava")))
+        XCTAssertNil(auth.redeemLocation(ticket: ticket, connect: "strava"))
+
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        XCTAssertNil(auth.redeemLocation(ticket: ticket))
+        XCTAssertNil(auth.redeemLocation(ticket: ticket, connect: "strava"))
+        XCTAssertNotNil(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+    }
+
+    func testASignInAfterAConnectionIsASignIn() {
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        XCTAssertNotNil(auth.beginApple())
+        XCTAssertNil(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+        XCTAssertNotNil(auth.redeemLocation(ticket: ticket))
+    }
+
+    func testAConnectionIsOverOnceItLandsAndExpiresLikeASignIn() {
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        XCTAssertNotNil(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+        auth.visitCompleted(URL(string: "https://calcpace.app/settings/garmin")!)
+        XCTAssertNil(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        clock += 30 * 60 + 1
+        XCTAssertNil(auth.redeemLocation(ticket: ticket, connect: "garmin"))
     }
 }

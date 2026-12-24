@@ -13,7 +13,7 @@ final class PathConfigurationTests: XCTestCase {
     }
 
     func testTheFrontPageAndTheTabsAreRootsInEveryLanguage() {
-        for path in ["", "/", "/activities", "/zones", "/result", "/race-calendar", "/guides", "/converter", "/registration/new",
+        for path in ["", "/", "/activities", "/zones", "/result", "/guides", "/converter", "/registration/new",
                      "/tools", "/join/runs", "/join/performance", "/join/record"] {
             for locale in ["", "/pt-BR", "/en", "/zh-TW", "/ru"] {
                 let properties = configuration.properties(for: locale + path)
@@ -21,6 +21,14 @@ final class PathConfigurationTests: XCTestCase {
                 XCTAssertEqual(properties.presentation, .replaceRoot, locale + path)
                 XCTAssertFalse(properties.animated, locale + path)
             }
+        }
+    }
+
+    // The race calendar is gone: the site sends its addresses to the front
+    // page, so they open as one.
+    func testTheOldRaceCalendarOpensAsTheFrontPage() {
+        for path in ["/race-calendar", "/pt-BR/race-calendar/sao-silvestre", "/race-calendar?from=tools"] {
+            XCTAssertTrue(configuration.properties(for: path).tabRoot, path)
         }
     }
 
@@ -91,6 +99,15 @@ final class PathConfigurationTests: XCTestCase {
             XCTAssertEqual(other.presentation, .default, locale)
         }
         XCTAssertEqual(configuration.properties(for: "/app_auth/redeemx").presentation, .default)
+
+        // A connected account's redeem ends on the account's own page, which
+        // takes the place of the one the athlete tapped Connect on.
+        for path in ["/app_auth/connect/redeem?ticket=a&verifier=b", "/pt-BR/app_auth/connect/redeem"] {
+            let connection = configuration.properties(for: path)
+            XCTAssertEqual(connection.presentation, .replace, path)
+            XCTAssertFalse(connection.pullToRefreshEnabled, path)
+            XCTAssertFalse(connection.tabRoot, path)
+        }
 
         // A Sign in with Apple that got no ticket: the sign-in page with the
         // site's error takes the place of the one the athlete tapped from,

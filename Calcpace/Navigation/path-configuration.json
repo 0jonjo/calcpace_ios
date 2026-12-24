@@ -16,14 +16,14 @@
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/activities/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/zones/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/result/?(?:\\?(?!from=tools)|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/race\\-calendar/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/guides/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/converter/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/registration/new/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/tools/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/runs/?(?:\\?(?!from=tools)|$)",
         "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/performance/?(?:\\?(?!from=tools)|$)",
-        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/record/?(?:\\?(?!from=tools)|$)"
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/join/record/?(?:\\?(?!from=tools)|$)",
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/race\\-calendar(?:[/.?]|$)"
       ],
       "properties": {
         "presentation": "replace_root",
@@ -51,6 +51,15 @@
     {
       "patterns": [
         "^/app_auth/failed$"
+      ],
+      "properties": {
+        "presentation": "replace",
+        "pull_to_refresh_enabled": false
+      }
+    },
+    {
+      "patterns": [
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/app_auth/connect/redeem(?:\\?|$)"
       ],
       "properties": {
         "presentation": "replace",
