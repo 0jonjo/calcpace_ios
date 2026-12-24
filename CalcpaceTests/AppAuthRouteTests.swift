@@ -9,7 +9,7 @@ final class AppAuthRouteTests: XCTestCase {
     private var configuration: Navigator.Configuration { .init(name: "main", startLocation: root) }
     private var defaults: UserDefaults!
     private var auth: AppAuth!
-    private var signIns: [String] = []
+    private var trips: [AppAuth.Trip] = []
     private var handler: AppAuthRouteDecisionHandler!
     private let navigator = StubNavigator()
 
@@ -17,8 +17,8 @@ final class AppAuthRouteTests: XCTestCase {
         defaults = UserDefaults(suiteName: "AppAuthRouteTests")!
         defaults.removePersistentDomain(forName: "AppAuthRouteTests")
         auth = AppAuth(rootURL: root, defaults: defaults)
-        signIns = []
-        handler = AppAuthRouteDecisionHandler(auth: auth) { [unowned self] provider, _ in self.signIns.append(provider) }
+        trips = []
+        handler = AppAuthRouteDecisionHandler(auth: auth) { [unowned self] trip, _ in self.trips.append(trip) }
     }
 
     override func tearDown() {
@@ -42,7 +42,7 @@ final class AppAuthRouteTests: XCTestCase {
     }
 
     func testTheExpectedRedeemNavigatesOnceAndOnlyExactly() throws {
-        XCTAssertNotNil(auth.begin(provider: "google"))
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
         let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket))
         XCTAssertTrue(matches(redeem.absoluteString))
 
@@ -61,14 +61,30 @@ final class AppAuthRouteTests: XCTestCase {
         XCTAssertTrue(matches("https://calcpace.app/app_auth/google"))
         XCTAssertEqual(decide("https://calcpace.app/app_auth/google"), .cancel)
         XCTAssertEqual(decide("https://calcpace.app/pt-BR/app_auth/strava"), .cancel)
-        XCTAssertEqual(signIns, ["google", "strava"])
+        XCTAssertEqual(trips, [.signIn(provider: "google"), .signIn(provider: "strava")])
     }
 
     func testTheAppleButtonStartsSignInWithApple() {
         XCTAssertTrue(matches("https://calcpace.app/app_auth/apple"))
         XCTAssertEqual(decide("https://calcpace.app/app_auth/apple"), .cancel)
         XCTAssertEqual(decide("https://calcpace.app/pt-BR/app_auth/apple"), .cancel)
-        XCTAssertEqual(signIns, ["apple", "apple"])
+        XCTAssertEqual(trips, [.signIn(provider: "apple"), .signIn(provider: "apple")])
+    }
+
+    func testTheConnectButtonsOpenTheBrowserInstead() {
+        XCTAssertTrue(matches("https://calcpace.app/app_auth/connect/garmin"))
+        XCTAssertEqual(decide("https://calcpace.app/app_auth/connect/garmin"), .cancel)
+        XCTAssertEqual(decide("https://calcpace.app/pt-BR/app_auth/connect/strava"), .cancel)
+        XCTAssertEqual(trips, [.connect(account: "garmin"), .connect(account: "strava")])
+    }
+
+    func testAConnectionsRedeemLoadsOnlyWhenTheAppBuiltIt() throws {
+        XCTAssertEqual(decide("https://calcpace.app/app_auth/connect/redeem?ticket=\(ticket)&verifier=x"), .cancel)
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        let redeem = try XCTUnwrap(auth.redeemLocation(ticket: ticket, connect: "garmin"))
+        XCTAssertEqual(decide("https://calcpace.app/app_auth/connect/redeem?ticket=\(ticket)&verifier=x"), .cancel)
+        XCTAssertEqual(decide(redeem), .navigate)
+        XCTAssertEqual(decide(redeem), .cancel, "once")
     }
 
     func testTheFailedPageLoadsOnlyExactly() {
@@ -82,17 +98,18 @@ final class AppAuthRouteTests: XCTestCase {
             XCTAssertEqual(decide(url), .cancel, url)
         }
         XCTAssertFalse(matches("https://evil.example/app_auth/failed"))
-        XCTAssertEqual(signIns, [])
+        XCTAssertEqual(trips, [])
     }
 
     func testEverythingElseUnderAppAuthIsCancelled() {
         for url in ["https://calcpace.app/app_auth/start?provider=google&challenge=x", "https://calcpace.app/app_auth/callback?ticket=\(ticket)",
-                    "https://calcpace.app/app_auth/facebook", "https://calcpace.app//app_auth/google", "https://calcpace.app//app_auth/apple", "https://calcpace.app/x/..//app_auth/redeem",
+                    "https://calcpace.app/app_auth/facebook", "https://calcpace.app/app_auth/connect/google", "https://calcpace.app//app_auth/connect/garmin", "http://calcpace.app/app_auth/connect/garmin",
+                    "https://calcpace.app//app_auth/google", "https://calcpace.app//app_auth/apple", "https://calcpace.app/x/..//app_auth/redeem",
                     "http://calcpace.app/app_auth/google", "https://calcpace.app:8443/app_auth/google", "http://calcpace.app/app_auth/apple"] {
             XCTAssertTrue(matches(url), url)
             XCTAssertEqual(decide(url), .cancel, url)
         }
-        XCTAssertEqual(signIns, [], "only the exact button paths on the site open the browser")
+        XCTAssertEqual(trips, [], "only the exact button paths on the site open the browser")
     }
 
     func testOtherHostsAndOrdinaryPagesAreNotItsBusiness() {

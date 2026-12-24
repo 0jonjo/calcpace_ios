@@ -59,6 +59,15 @@
     },
     {
       "patterns": [
+        "^(?:/(?:en|pt\\-BR|es|de|fr|ja|it|nl|ko|sv|pl|no|zh\\-TW|hu|cs|ru))?/app_auth/connect/redeem(?:\\?|$)"
+      ],
+      "properties": {
+        "presentation": "replace",
+        "pull_to_refresh_enabled": false
+      }
+    },
+    {
+      "patterns": [
         "\\?(?:.*&)?signed_out=1(?:&|$)",
         "\\?(?:.*&)?started=1(?:&|$)"
       ],

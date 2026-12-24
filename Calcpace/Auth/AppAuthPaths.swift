@@ -29,12 +29,15 @@ import Foundation
 /// and WebKit never propose such a path for an ordinary page; it only comes
 /// from a raw link, such as one handed over from outside.
 enum AppAuthPaths {
+    /// The accounts that can be connected from inside the app.
+    private static let connectable = ["garmin", "strava"]
     private static let prefix = "(?:/(?:\(SharePages.locales)))?"
 
     // \z, not $: the whole path, as Kotlin's matchEntire, with no room for a
     // trailing newline that "%0a" could decode into.
     private static let providerPath = regex("^\(prefix)/app_auth/(google|strava|apple)\\z")
-    private static let redeemPath = regex("^\(prefix)/app_auth/redeem\\z")
+    private static let connectPath = regex("^\(prefix)/app_auth/connect/(\(connectable.joined(separator: "|")))\\z")
+    private static let redeemPath = regex("^\(prefix)/app_auth(?:/connect)?/redeem\\z")
     private static let callbackPath = regex("^\(prefix)/app_auth/callback\\z")
     private static let failedPath = regex("^/app_auth/failed\\z")
     private static let providerStepPath = regex("^\(prefix)/auth(?:/.*)?\\z")
@@ -64,6 +67,16 @@ enum AppAuthPaths {
         parse(url).flatMap { firstGroup(providerPath, $0.rawPath) }
     }
 
+    /// The account a "Connect" button's link asks to connect.
+    static func connection(of url: String) -> String? {
+        parse(url).flatMap { firstGroup(connectPath, $0.rawPath) }
+    }
+
+    static func isConnectable(_ account: String) -> Bool {
+        connectable.contains(account)
+    }
+
+    /// Either redeem: a sign-in's, or a connected account's.
     static func isRedeem(_ url: String) -> Bool {
         parse(url).map { matches(redeemPath, $0.rawPath) } ?? false
     }

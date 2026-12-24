@@ -100,6 +100,15 @@ final class PathConfigurationTests: XCTestCase {
         }
         XCTAssertEqual(configuration.properties(for: "/app_auth/redeemx").presentation, .default)
 
+        // A connected account's redeem ends on the account's own page, which
+        // takes the place of the one the athlete tapped Connect on.
+        for path in ["/app_auth/connect/redeem?ticket=a&verifier=b", "/pt-BR/app_auth/connect/redeem"] {
+            let connection = configuration.properties(for: path)
+            XCTAssertEqual(connection.presentation, .replace, path)
+            XCTAssertFalse(connection.pullToRefreshEnabled, path)
+            XCTAssertFalse(connection.tabRoot, path)
+        }
+
         // A Sign in with Apple that got no ticket: the sign-in page with the
         // site's error takes the place of the one the athlete tapped from,
         // rather than stacking a second one on it. The app builds only this

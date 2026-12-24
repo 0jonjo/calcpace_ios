@@ -9,11 +9,14 @@ import UIKit
 /// - /app_auth/google and /app_auth/strava, the site's in-app sign-in
 ///   buttons, run the sign-in in a web authentication session instead
 ///   (`AppAuthBrowser`). See `AppAuth`.
+/// - /app_auth/connect/garmin and /app_auth/connect/strava, the buttons that
+///   connect an account, take the same trip.
 /// - /app_auth/apple, the iPhone's "Sign in with Apple" button, runs Apple's
 ///   own sheet (`AppleSignIn`).
-/// - /app_auth/redeem loads only when `AppAuth` built that exact URL. A
-///   redeem link anywhere else (a bio, a run name, a page the athlete was
-///   sent to) would sign the WebView into someone else's account.
+/// - /app_auth/redeem and /app_auth/connect/redeem load only when `AppAuth`
+///   built that exact URL. A redeem link anywhere else (a bio, a run name, a
+///   page the athlete was sent to) would sign the WebView into someone
+///   else's account, or connect someone else's Garmin to this one.
 /// - Exactly /app_auth/failed loads: the sign-in page with the site's error,
 ///   where `AppleSignIn` sends a sign-in that got no ticket. It signs no one
 ///   in, so it needs no more guarding than that.
@@ -26,12 +29,12 @@ final class AppAuthRouteDecisionHandler: RouteDecisionHandler {
     let name = "app-auth"
 
     private let auth: AppAuth
-    private let signIn: (String, Navigating) -> Void
+    private let open: (AppAuth.Trip, Navigating) -> Void
 
-    /// `signIn` opens the provider's sign-in; the tests stand in for the browser.
-    init(auth: AppAuth = .shared, signIn: @escaping (String, Navigating) -> Void = AppAuthRouteDecisionHandler.openSignIn) {
+    /// `open` starts the sign-in or the connection; the tests stand in for the browser.
+    init(auth: AppAuth = .shared, open: @escaping (AppAuth.Trip, Navigating) -> Void = AppAuthRouteDecisionHandler.openTrip) {
         self.auth = auth
-        self.signIn = signIn
+        self.open = open
     }
 
     func matches(proposal: VisitProposal, configuration: Navigator.Configuration) -> Bool {
@@ -43,7 +46,12 @@ final class AppAuthRouteDecisionHandler: RouteDecisionHandler {
         guard IncomingLink.isSite(location, rootURL: configuration.startLocation) else { return .cancel }
 
         if let provider = AppAuthPaths.provider(of: location.absoluteString) {
-            signIn(provider, navigator)
+            open(.signIn(provider: provider), navigator)
+            return .cancel
+        }
+
+        if let account = AppAuthPaths.connection(of: location.absoluteString) {
+            open(.connect(account: account), navigator)
             return .cancel
         }
 
@@ -58,18 +66,19 @@ final class AppAuthRouteDecisionHandler: RouteDecisionHandler {
         return .cancel
     }
 
-    static func openSignIn(_ provider: String, _ navigator: Navigating) {
+    static func openTrip(_ trip: AppAuth.Trip, _ navigator: Navigating) {
         Task { @MainActor in
-            if provider == AppleSignIn.provider {
+            if trip == .signIn(provider: AppleSignIn.provider) {
                 AppleSignIn.shared.signIn(navigator: navigator)
             } else {
-                AppAuthBrowser.shared.signIn(with: provider, navigator: navigator)
+                AppAuthBrowser.shared.open(trip, navigator: navigator)
             }
         }
     }
 }
 
-/// The web authentication session a sign-in runs in, one at a time: a tap
+/// The web authentication session a sign-in, or the connection of an
+/// account, runs in, one at a time: a tap
 /// while one is open, or while Sign in with Apple is under way, is ignored.
 /// The session is held until it finishes (iOS tears it down if it is let
 /// go), and shares Safari's cookies
@@ -103,14 +112,14 @@ final class AppAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProv
 
     var isBusy: Bool { session != nil }
 
-    func signIn(with provider: String, navigator: Navigating) {
+    func open(_ trip: AppAuth.Trip, navigator: Navigating) {
         // The sheet needs a window on screen to come up from. Another
         // sign-in under way would have its verifier replaced by this one's.
         let rootURL = auth.rootURL
         guard session == nil, !otherIsBusy(),
               let window = navigator.rootViewController.viewIfLoaded?.window,
               let host = rootURL.host,
-              let start = auth.begin(provider: provider)
+              let start = auth.begin(trip)
         else { return }
 
         attempt += 1
@@ -120,8 +129,8 @@ final class AppAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProv
         // webcredentials (see AppAuth).
         let callback = ASWebAuthenticationSession.Callback.https(host: host, path: AppAuth.callbackPath)
         let session = ASWebAuthenticationSession(url: start, callback: callback) { [weak self] callbackURL, _ in
-            let ticket = callbackURL.flatMap { AppAuth.ticket(fromCallback: $0, rootURL: rootURL) }
-            Task { @MainActor [weak self] in self?.finish(current, ticket: ticket) }
+            let answer = callbackURL.flatMap { AppAuth.callback(from: $0, rootURL: rootURL) }
+            Task { @MainActor [weak self] in self?.finish(current, answer: answer) }
         }
         session.presentationContextProvider = self
         session.prefersEphemeralWebBrowserSession = false
@@ -129,14 +138,14 @@ final class AppAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProv
         self.session = session
         self.anchor = window
         self.navigator = navigator
-        if !session.start() { finish(current, ticket: nil) }
+        if !session.start() { finish(current, answer: nil) }
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         anchor ?? ASPresentationAnchor()
     }
 
-    private func finish(_ attempt: Int, ticket: String?) {
+    private func finish(_ attempt: Int, answer: AppAuth.Callback?) {
         guard attempt == self.attempt, session != nil else { return }
 
         let navigator = navigator
@@ -144,7 +153,9 @@ final class AppAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProv
         anchor = nil
         self.navigator = nil
 
-        guard let ticket, let navigator, let redeem = auth.redeemLocation(ticket: ticket) else { return }
+        guard let answer, let navigator,
+              let redeem = auth.redeemLocation(ticket: answer.ticket, connect: answer.connect)
+        else { return }
         navigator.route(redeem)
     }
 }

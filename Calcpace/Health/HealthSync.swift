@@ -196,7 +196,7 @@ actor HealthSync {
             var afters: [SyncPlan.After] = []
             for upload in HealthPayload.batches(sessions: sessions, deleted: [], initial: true) {
                 guard links.token == token else { return }
-                let after = SyncPlan.historyAfter(await uploader.send(upload, token: token))
+                let after = SyncPlan.after(await uploader.send(upload, token: token))
                 afters.append(after)
                 if after != .advance { break }
             }
