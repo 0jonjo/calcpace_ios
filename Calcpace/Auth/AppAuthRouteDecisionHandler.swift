@@ -154,7 +154,7 @@ final class AppAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProv
         self.navigator = nil
 
         guard let answer, let navigator,
-              let redeem = auth.redeemLocation(ticket: answer.ticket, connect: answer.connect)
+              let redeem = auth.redeemLocation(answering: answer)
         else { return }
         navigator.route(redeem)
     }

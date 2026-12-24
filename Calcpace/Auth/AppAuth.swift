@@ -191,6 +191,11 @@ final class AppAuth {
         return redeem
     }
 
+    /// The redeem of what the web authentication session came back with.
+    func redeemLocation(answering callback: Callback) -> URL? {
+        redeemLocation(ticket: callback.ticket, connect: callback.connect)
+    }
+
     /// True once for the URL `redeemLocation` just built.
     func takeExpectedRedeem(_ location: URL) -> Bool {
         guard let expected = expectedRedeem, expected.absoluteString == location.absoluteString else { return false }

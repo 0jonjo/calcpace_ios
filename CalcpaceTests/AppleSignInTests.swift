@@ -98,7 +98,7 @@ final class AppleSignInStateTests: XCTestCase {
         let challengeKept = auth.redeemLocation(ticket: ticket)
 
         let browser = AppAuthBrowser(auth: auth) { apple.isBusy }
-        browser.signIn(with: "google", navigator: navigator)
+        browser.open(.signIn(provider: "google"), navigator: navigator)
         XCTAssertFalse(browser.isBusy)
         XCTAssertEqual(auth.redeemLocation(ticket: ticket)?.absoluteString, challengeKept?.absoluteString, "Apple's verifier is left alone")
     }

@@ -453,6 +453,21 @@ final class AppAuthTests: XCTestCase {
         }
     }
 
+    // What the browser hands over, callback to redeem, for each kind of trip.
+    func testACallbackIsRedeemedAsWhatItIsFor() throws {
+        let base = "https://calcpace.app/app_auth/callback?ticket=\(ticket)"
+        let connection = try XCTUnwrap(callback("\(base)&connect=garmin"))
+        let signIn = try XCTUnwrap(callback(base))
+
+        XCTAssertNotNil(auth.begin(.connect(account: "garmin")))
+        XCTAssertNil(auth.redeemLocation(answering: signIn))
+        XCTAssertEqual(auth.redeemLocation(answering: connection)?.path, "/app_auth/connect/redeem")
+
+        XCTAssertNotNil(auth.begin(.signIn(provider: "google")))
+        XCTAssertNil(auth.redeemLocation(answering: connection))
+        XCTAssertEqual(auth.redeemLocation(answering: signIn)?.path, "/app_auth/redeem")
+    }
+
     // A sign-in's ticket must never go to the connection's redeem, nor a
     // connection's sign anyone in.
     func testACallbackForSomethingElseIsNotRedeemed() {
