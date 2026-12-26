@@ -120,8 +120,10 @@ final class WorkoutMapperTests: XCTestCase {
             XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: saved))?.humidityPercent, 67, "\(saved)")
         }
         XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: 1))?.humidityPercent, 100)
-        XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: 100.4))?.humidityPercent, 100)
-        for odd in [0, -5, 10001, Double.nan, .infinity] {
+        for over in [1.001, 100.4] {
+            XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: over))?.humidityPercent, 100, "\(over)")
+        }
+        for odd in [0, 0.004, -5, 10001, Double.nan, .infinity] {
             XCTAssertNil(WorkoutMapper.wire(facts(temperature: 20, humidity: odd))?.humidityPercent, "\(odd)")
         }
     }

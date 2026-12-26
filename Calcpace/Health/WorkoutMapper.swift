@@ -149,12 +149,13 @@ enum WorkoutMapper {
     }
 
     /// Apple documents a share of one; its own workouts were seen to read as
-    /// 67 and as 6700 for the same 67%. Air is never at 1% or less, so the
-    /// three never meet.
+    /// 67 and as 6700 for the same 67%. Air is never as dry as 1.5%, so the
+    /// three never meet, even a little over their top.
     private static func percent(_ value: Double?) -> Int? {
         guard let value, value.isFinite, value > 0, value <= 10000 else { return nil }
-        let share = value <= 1 ? value * 100 : value >= 101 ? value / 100 : value
-        return Int(min(share, 100).rounded())
+        let share = value < 1.5 ? value * 100 : value >= 101 ? value / 100 : value
+        let whole = Int(min(share, 100).rounded())
+        return whole > 0 ? whole : nil
     }
 
     private static func beats(_ value: Double?) -> Int? {
