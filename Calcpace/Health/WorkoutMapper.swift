@@ -153,8 +153,8 @@ enum WorkoutMapper {
     /// three never meet.
     private static func percent(_ value: Double?) -> Int? {
         guard let value, value.isFinite, value > 0, value <= 10000 else { return nil }
-        let share = value <= 1 ? value * 100 : value > 100 ? value / 100 : value
-        return Int(share.rounded())
+        let share = value <= 1 ? value * 100 : value >= 101 ? value / 100 : value
+        return Int(min(share, 100).rounded())
     }
 
     private static func beats(_ value: Double?) -> Int? {
