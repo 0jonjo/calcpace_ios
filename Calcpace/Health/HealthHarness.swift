@@ -70,7 +70,9 @@ enum HealthHarness {
         if !samples.isEmpty { try await builder.addSamples(samples) }
         try await builder.addMetadata([
             HKMetadataKeyIndoorWorkout: seed.indoor,
-            HKMetadataKeyTimeZone: "America/Sao_Paulo"
+            HKMetadataKeyTimeZone: "America/Sao_Paulo",
+            HKMetadataKeyWeatherTemperature: HKQuantity(unit: .degreeFahrenheit(), doubleValue: 82.4),
+            HKMetadataKeyWeatherHumidity: HKQuantity(unit: .percent(), doubleValue: 67)
         ])
         try await builder.endCollection(at: end)
         guard let workout = try await builder.finishWorkout() else { throw HarnessError.notSaved }
@@ -315,6 +317,7 @@ final class HealthHarnessViewController: UIViewController {
                 "sent=\(types.joined(separator: ","))",
                 "initial=\(firstInitial == true)",
                 "hr=\(run?["hr_avg"] as? Int ?? 0)/\(run?["hr_max"] as? Int ?? 0)",
+                "weather=\(run?["temperature_c"] as? Double ?? 0)/\(run?["humidity_percent"] as? Int ?? 0)",
                 "zone=\(run?["zone_offset"] as? Int ?? 0)",
                 "route=\(route.count)/\(routeShape)",
                 "lateroute=\(lateRoute)",

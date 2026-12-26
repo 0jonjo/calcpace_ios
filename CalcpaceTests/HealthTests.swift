@@ -8,12 +8,14 @@ final class WorkoutMapperTests: XCTestCase {
     private func facts(
         kind: WorkoutFacts.Kind = .running, indoor: Bool = false, minutes: Double = 25, duration: TimeInterval? = nil,
         distance: Double? = 5000, elevation: Double? = nil, timeZone: String? = nil, device: String? = nil,
-        hrAvg: Double? = nil, hrMax: Double? = nil, route: [HealthRoute.Point]? = nil
+        hrAvg: Double? = nil, hrMax: Double? = nil, route: [HealthRoute.Point]? = nil,
+        temperature: Double? = nil, humidity: Double? = nil
     ) -> WorkoutFacts {
         WorkoutFacts(
             id: uuid, kind: kind, indoor: indoor, start: start, end: start.addingTimeInterval(minutes * 60),
             duration: duration ?? minutes * 60, distanceM: distance, elevationGainM: elevation, timeZone: timeZone,
-            origin: "com.strava.stravaride", device: device, hrAvg: hrAvg, hrMax: hrMax, route: route
+            origin: "com.strava.stravaride", device: device, hrAvg: hrAvg, hrMax: hrMax, route: route,
+            temperatureC: temperature, humidity: humidity
         )
     }
 
@@ -98,6 +100,43 @@ final class WorkoutMapperTests: XCTestCase {
         XCTAssertEqual(WorkoutMapper.wire(facts(timeZone: "America/Sao_Paulo"))?.zoneOffset, -10800)
         XCTAssertEqual(WorkoutMapper.wire(facts(timeZone: "Asia/Kolkata"))?.zoneOffset, 19800)
         XCTAssertNil(WorkoutMapper.wire(facts(timeZone: "Nowhere/Atlantis"))?.zoneOffset)
+    }
+
+    func testTheWeatherTheWatchSaved() throws {
+        let session = try XCTUnwrap(WorkoutMapper.wire(facts(temperature: 28.24, humidity: 67)))
+        XCTAssertEqual(session.temperatureC, 28.2)
+        XCTAssertEqual(session.humidityPercent, 67)
+
+        let json = try XCTUnwrap(HealthPayload.encode(Upload(initial: false, sessions: [session], deleted: [])))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        let sent = try XCTUnwrap((body["sessions"] as? [[String: Any]])?.first)
+        XCTAssertEqual(sent["temperature_c"] as? Double, 28.2)
+        XCTAssertEqual(sent["humidity_percent"] as? Int, 67)
+    }
+
+    /// Apple documents a share of one, and its own workouts read as 67 or 6700.
+    func testHumidityInWhicheverScaleItWasSaved() {
+        for saved in [0.67, 67, 6700] {
+            XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: saved))?.humidityPercent, 67, "\(saved)")
+        }
+        XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: 1))?.humidityPercent, 100)
+        for over in [1.001, 100.4] {
+            XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 20, humidity: over))?.humidityPercent, 100, "\(over)")
+        }
+        for odd in [0, 0.004, -5, 10001, Double.nan, .infinity] {
+            XCTAssertNil(WorkoutMapper.wire(facts(temperature: 20, humidity: odd))?.humidityPercent, "\(odd)")
+        }
+    }
+
+    func testNoWeatherIndoorsOrWithoutATemperature() {
+        let indoors = WorkoutMapper.wire(facts(indoor: true, temperature: 28, humidity: 67))
+        XCTAssertNil(indoors?.temperatureC)
+        XCTAssertNil(indoors?.humidityPercent)
+        XCTAssertNil(WorkoutMapper.wire(facts(humidity: 67))?.humidityPercent, "of no use without its temperature")
+        XCTAssertNil(WorkoutMapper.wire(facts(temperature: .nan))?.temperatureC)
+        XCTAssertNil(WorkoutMapper.wire(facts(temperature: 90))?.temperatureC)
+        XCTAssertEqual(WorkoutMapper.wire(facts(temperature: 0))?.temperatureC, 0)
+        XCTAssertEqual(WorkoutMapper.wire(facts(temperature: -12))?.temperatureC, -12)
     }
 
     func testOddFiguresAreLeftOut() {

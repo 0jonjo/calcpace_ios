@@ -30,6 +30,12 @@ struct WorkoutFacts {
     /// Its route, when its app saved one (and the athlete let the app read
     /// it); not read for a workout indoors.
     var route: [HealthRoute.Point]? = nil
+    /// HKMetadataKeyWeatherTemperature, in Celsius, and
+    /// HKMetadataKeyWeatherHumidity as it reads in percent: what the Apple
+    /// Watch saved with the workout. The scale of the second is settled in
+    /// WorkoutMapper.
+    var temperatureC: Double? = nil
+    var humidity: Double? = nil
 
     /// Read for a route: an outdoor run or walk, the only ones with a map.
     var mayHaveRoute: Bool {
@@ -44,6 +50,8 @@ struct WorkoutFacts {
 /// only leaves out what is no run or walk, or has no distance.
 enum WorkoutMapper {
     private static let maxDevice = 100
+    /// Colder or hotter than anyone runs outdoors is no reading.
+    private static let plausibleTemperature = -60.0 ... 60.0
 
     /// What a sync does with a workout (HealthSync, PendingWorkouts).
     enum Judged: Equatable {
@@ -75,6 +83,7 @@ enum WorkoutMapper {
         guard validClock(facts) else { return nil }
         let duration = Int(facts.duration.rounded())
         let route = facts.mayHaveRoute ? facts.route.map { HealthRoute.thin(HealthRoute.clip($0, from: facts.start, to: facts.end)) } ?? [] : []
+        let temperature = facts.indoor ? nil : celsius(facts.temperatureC)
 
         return WireSession(
             id: id(facts.id),
@@ -89,6 +98,8 @@ enum WorkoutMapper {
             hrAvg: beats(facts.hrAvg),
             hrMax: beats(facts.hrMax),
             elevationGainM: facts.elevationGainM.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil },
+            temperatureC: temperature,
+            humidityPercent: temperature == nil ? nil : percent(facts.humidity),
             route: route.isEmpty ? nil : HealthRoute.wire(route)
         )
     }
@@ -130,6 +141,21 @@ enum WorkoutMapper {
     /// A whole second at least, its end after its start.
     private static func validClock(_ facts: WorkoutFacts) -> Bool {
         facts.duration.isFinite && facts.end > facts.start && Int(facts.duration.rounded()) > 0
+    }
+
+    private static func celsius(_ value: Double?) -> Double? {
+        guard let value, value.isFinite, plausibleTemperature.contains(value) else { return nil }
+        return (value * 10).rounded() / 10
+    }
+
+    /// Apple documents a share of one; its own workouts were seen to read as
+    /// 67 and as 6700 for the same 67%. Air is never as dry as 1.5%, so the
+    /// three never meet, even a little over their top.
+    private static func percent(_ value: Double?) -> Int? {
+        guard let value, value.isFinite, value > 0, value <= 10000 else { return nil }
+        let share = value < 1.5 ? value * 100 : value >= 101 ? value / 100 : value
+        let whole = Int(min(share, 100).rounded())
+        return whole > 0 ? whole : nil
     }
 
     private static func beats(_ value: Double?) -> Int? {

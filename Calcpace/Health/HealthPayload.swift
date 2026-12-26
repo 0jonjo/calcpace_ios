@@ -15,6 +15,8 @@ struct WireSession: Encodable, Equatable {
     var hrAvg: Int? = nil
     var hrMax: Int? = nil
     var elevationGainM: Double? = nil
+    var temperatureC: Double? = nil
+    var humidityPercent: Int? = nil
     /// HealthRoute.wire: [epoch seconds, lat, lon] each.
     var route: [WirePoint]? = nil
 
@@ -26,6 +28,8 @@ struct WireSession: Encodable, Equatable {
         case hrAvg = "hr_avg"
         case hrMax = "hr_max"
         case elevationGainM = "elevation_gain_m"
+        case temperatureC = "temperature_c"
+        case humidityPercent = "humidity_percent"
     }
 }
 
