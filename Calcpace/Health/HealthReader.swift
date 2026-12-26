@@ -12,8 +12,8 @@ struct HealthChanges {
 
 /// Reads Apple Health: workouts, their distance, climb, heart rate and
 /// route. Only what the Apple Health card and the privacy page promise
-/// (time, distance, duration, climb, heart rate, route); asking for any
-/// other type means changing them too (App Review 5.1.3).
+/// (time, distance, duration, climb, heart rate, route, and the weather the
+/// watch saved with the workout); asking for any other type means changing them too (App Review 5.1.3).
 final class HealthReader {
     static let workoutType = HKObjectType.workoutType()
     static let distanceType = HKQuantityType(.distanceWalkingRunning)
@@ -133,7 +133,9 @@ final class HealthReader {
             device: workout.device?.name,
             hrAvg: heart.average,
             hrMax: heart.maximum,
-            route: points
+            route: points,
+            temperatureC: (metadata[HKMetadataKeyWeatherTemperature] as? HKQuantity).flatMap { Self.value($0, in: .degreeCelsius()) },
+            humidity: (metadata[HKMetadataKeyWeatherHumidity] as? HKQuantity).flatMap { Self.value($0, in: .percent()) }
         )
     }
 
@@ -158,6 +160,12 @@ final class HealthReader {
     }
 
     // MARK: Private
+
+    /// Any app may write a workout's metadata, in any unit, and doubleValue
+    /// raises on one it cannot convert.
+    private static func value(_ quantity: HKQuantity, in unit: HKUnit) -> Double? {
+        quantity.is(compatibleWith: unit) ? quantity.doubleValue(for: unit) : nil
+    }
 
     static func kind(_ type: HKWorkoutActivityType) -> WorkoutFacts.Kind {
         switch type {

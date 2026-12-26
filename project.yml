@@ -74,7 +74,7 @@ targets:
         # one that only reads included. Only the UI tests' harness, in debug
         # builds, ever asks to write.
         NSHealthUpdateUsageDescription: "Calcpace doesn't write anything to the Health app."
-        NSHealthShareUsageDescription: "Calcpace imports the runs and walks your Apple Watch and running apps (Strava, Nike, Garmin, adidas) save to the Health app. We read only the time, distance, duration, climb, heart rate and route of those workouts."
+        NSHealthShareUsageDescription: "Calcpace imports the runs and walks your Apple Watch and running apps (Strava, Nike, Garmin, adidas) save to the Health app. We read only the time, distance, duration, climb, heart rate, route and weather of those workouts."
         # The web view's file fields (a run's photo, the avatar, a GPX/FIT
         # file) offer "Take Photo or Video" and the photo library; iOS ends
         # an app that opens the camera without these (App Review 16/11,

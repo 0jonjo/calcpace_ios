@@ -29,6 +29,8 @@ final class HealthTests: XCTestCase {
         XCTAssertTrue(words.contains("initial=true"), status.label)
         // Heart rate samples of 150 and 160 during the run.
         XCTAssertTrue(words.contains { $0.hasPrefix("hr=15") && $0.hasSuffix("/160") }, status.label)
+        // Saved in Fahrenheit, sent in Celsius.
+        XCTAssertTrue(words.contains("weather=28.0/67"), status.label)
         XCTAssertTrue(words.contains("zone=-10800"), status.label)
         // A location a second for 25 minutes, a point every 5 seconds sent,
         // each [epoch seconds, lat, lon].
